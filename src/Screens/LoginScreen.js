@@ -301,24 +301,30 @@ const LoginScreen = () => {
 
   const [loading, setLoading] = useState(false);
 
+
   useEffect(() => {
     checkSavedLogin();
   }, []);
 
-  const checkSavedLogin = async () => {
-    try {
-      const savedToken = await AsyncStorage.getItem('jwt_token');
+const checkSavedLogin = async () => {
+  try {
+    const savedToken = await AsyncStorage.getItem('jwt_token');
+    const otpVerified = await AsyncStorage.getItem('otp_verified');
+    
 
-      if (savedToken) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'EnterScreen' }],
-        });
-      }
-    } catch (error) {
-      console.log('Check Auto Login Error:', error);
+    console.log('JWT:', savedToken);
+    console.log('OTP Verified:', otpVerified);
+
+    if (savedToken && otpVerified === 'true') {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'EnterScreen' }],
+      });
     }
-  };
+  } catch (error) {
+    console.log('Check Auto Login Error:', error);
+  }
+};
 
   const handleSubmit = async () => {
     if (!agentCode.trim()) {
@@ -345,17 +351,13 @@ const LoginScreen = () => {
 
       console.log('PAYLOAD:', payload);
 
-      const response = await api.post(
-        `${BASE_URL}/api/agent/login`,
-        payload,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-
-          timeout: 15000,
+      const response = await api.post(`${BASE_URL}/api/agent/login`, payload, {
+        headers: {
+          'Content-Type': 'application/json',
         },
-      );
+
+        timeout: 15000,
+      });
 
       console.log('LOGIN RESPONSE:', response.data);
 
@@ -364,7 +366,7 @@ const LoginScreen = () => {
 
         const jwtToken = response.data.token;
 
-        await AsyncStorage.setItem('jwt_token', String(jwtToken));
+        // await AsyncStorage.setItem('jwt_token', String(jwtToken));
 
         await AsyncStorage.setItem('saved_agent_code', String(agentCode));
 
@@ -380,10 +382,16 @@ const LoginScreen = () => {
           agentData.EntryNo ? String(agentData.EntryNo) : '',
         );
 
-        await AsyncStorage.setItem(
-          'deptCode',
-          String(agentData.DeptCode || ''),
+        // Save deptCode - use fallback if not available
+        const deptCode =
+          agentData.DeptCode || agentData.deptCode || agentData.DeptCode || '3';
+        console.log(
+          '💾 Saving deptCode to AsyncStorage:',
+          deptCode,
+          'from agentData:',
+          agentData.DeptCode,
         );
+        await AsyncStorage.setItem('deptCode', String(deptCode));
 
         await AsyncStorage.setItem(
           'SalesRouteCode',
@@ -424,6 +432,7 @@ const LoginScreen = () => {
                 params: {
                   agentCode,
                   agentData,
+                  jwtToken,
                 },
               },
             ],

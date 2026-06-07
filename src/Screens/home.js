@@ -194,6 +194,7 @@ const Home = () => {
   const route = useRoute();
 
   const [agentCode, setAgentCode] = useState(route?.params?.agentCode || null);
+  const [deptCode, setDeptCode] = useState(route?.params?.deptCode || null);
   const [routeCode, setRouteCode] = useState(null);
 
   const [notificationCount, setNotificationCount] = useState(0);
@@ -201,25 +202,58 @@ const Home = () => {
   const [orderNoticeText, setOrderNoticeText] = useState('');
   const [showOrderNotice, setShowOrderNotice] = useState(false);
 
+  // ✅ LOW PRIORITY NOTIFICATION STATES
+  const [lowPriorityNotif, setLowPriorityNotif] = useState(null);
+  const [showLowPriorityBanner, setShowLowPriorityBanner] = useState(false);
+
   const socketRef = useRef(null);
   const lastFetchTimeRef = useRef(0);
   const insets = useSafeAreaInsets();
+  const lowPriorityTimeoutRef = useRef(null);
 
   /* ================= LOAD CODES ================= */
   useEffect(() => {
     const loadCodes = async () => {
-      const agent = await AsyncStorage.getItem('saved_agent_code');
-      if (agent) setAgentCode(agent);
-
-      let route = await AsyncStorage.getItem('saved_route_code');
-      if (!route) {
-        const legacy = await AsyncStorage.getItem('SalesRouteCode');
-        if (legacy) {
-          await AsyncStorage.setItem('saved_route_code', legacy);
-          route = legacy;
+      try {
+        const agent = await AsyncStorage.getItem('saved_agent_code');
+        if (agent && agent !== '') {
+          setAgentCode(agent);
+          console.log('[home.js] ✅ Loaded agentCode:', agent);
         }
+
+        let dept = await AsyncStorage.getItem('deptCode');
+        // Filter out empty strings
+        if (dept === '') dept = null;
+
+        if (!dept) {
+          // Try alternative keys
+          dept =
+            (await AsyncStorage.getItem('DeptCode')) ||
+            (await AsyncStorage.getItem('department')) ||
+            (await AsyncStorage.getItem('dept'));
+          // Filter out empty strings from alternatives
+          if (dept === '') dept = null;
+        }
+
+        if (dept) {
+          setDeptCode(dept);
+          console.log('[home.js] ✅ Loaded deptCode:', dept);
+        } else {
+          console.warn('[home.js] ⚠️ deptCode not found, will use fallback');
+        }
+
+        let route = await AsyncStorage.getItem('saved_route_code');
+        if (!route) {
+          const legacy = await AsyncStorage.getItem('SalesRouteCode');
+          if (legacy) {
+            await AsyncStorage.setItem('saved_route_code', legacy);
+            route = legacy;
+          }
+        }
+        if (route) setRouteCode(Number(route));
+      } catch (err) {
+        console.error('[home.js] Error loading codes:', err);
       }
-      if (route) setRouteCode(Number(route));
     };
     loadCodes();
   }, []);
@@ -344,9 +378,25 @@ const Home = () => {
     });
 
     socketRef.current.on('new-notification', data => {
+      console.log(
+        '📬 [home.js] LOW PRIORITY notification received:',
+        data.title,
+      );
       if (!(data?.isReadByThisAgent ?? data?.isRead ?? false)) {
         setNotificationCount(p => p + 1);
       }
+
+      // ✅ Show low-priority banner on home screen only
+      setLowPriorityNotif(data);
+      setShowLowPriorityBanner(true);
+
+      // Auto-dismiss after 5 seconds
+      if (lowPriorityTimeoutRef.current) {
+        clearTimeout(lowPriorityTimeoutRef.current);
+      }
+      lowPriorityTimeoutRef.current = setTimeout(() => {
+        setShowLowPriorityBanner(false);
+      }, 5000);
     });
 
     socketRef.current.on('notification-read', data => {
@@ -388,8 +438,21 @@ const Home = () => {
       }
     });
 
-    return () => socketRef.current?.disconnect();
+    return () => {
+      if (lowPriorityTimeoutRef.current) {
+        clearTimeout(lowPriorityTimeoutRef.current);
+      }
+      socketRef.current?.disconnect();
+    };
   }, [agentCode]);
+
+  /* ================= LOW PRIORITY NOTIFICATION HANDLER ================= */
+  const dismissLowPriorityBanner = () => {
+    setShowLowPriorityBanner(false);
+    if (lowPriorityTimeoutRef.current) {
+      clearTimeout(lowPriorityTimeoutRef.current);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -400,14 +463,14 @@ const Home = () => {
 
       {/* HEADER */}
       <View style={styles.headerContainer}>
-        <View style={styles.headerRow}>  
+        <View style={styles.headerRow}>
           <Image
             source={require('../Images/logoto.png')}
             style={{ width: wp(12), height: wp(12) }}
-          />  
+          />
 
           <View style={styles.storeInfoContainer}>
-            <Text style={styles.storeName}>Yalgud</Text> 
+            <Text style={styles.storeName}>Yalgud</Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -426,11 +489,7 @@ const Home = () => {
               }
               style={{ marginRight: wp(4) }}
             >
-              <Ionicons
-                name="notifications"
-                size={scale(26)}
-                color="#fff"
-              />
+              <Ionicons name="notifications" size={scale(26)} color="#fff" />
               {notificationCount > 0 && (
                 <View style={styles.cartBadge}>
                   <Text style={styles.cartBadgeText}>{notificationCount}</Text>
@@ -440,7 +499,12 @@ const Home = () => {
 
             {/* Cart */}
             <TouchableOpacity
-              onPress={() => navigation.navigate('AddToCartScreen')}
+              onPress={() =>
+                navigation.navigate('AddToCartScreen', {
+                  agentCode,
+                  deptCode,
+                })
+              }
             >
               <Ionicons name="cart" size={scale(28)} color="#fff" />
               {cartCount > 0 && (
@@ -454,6 +518,34 @@ const Home = () => {
       </View>
 
       {showOrderNotice && <HorizontalScrollNotice text={orderNoticeText} />}
+
+      {/* LOW PRIORITY NOTIFICATION BANNER */}
+      {showLowPriorityBanner && lowPriorityNotif && (
+        <View style={styles.lowPriorityBanner}>
+          <View style={styles.bannerContent}>
+            <Ionicons
+              name="information-circle"
+              size={20}
+              color="#2563eb"
+              style={styles.bannerIcon}
+            />
+            <View style={styles.bannerTextContainer}>
+              <Text style={styles.bannerTitle} numberOfLines={1}>
+                {lowPriorityNotif.title}
+              </Text>
+              <Text style={styles.bannerMessage} numberOfLines={1}>
+                {lowPriorityNotif.message}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={dismissLowPriorityBanner}
+            style={styles.bannerCloseButton}
+          >
+            <Ionicons name="close" size={18} color="#2563eb" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={{ flex: 1 }}>
         <ExploreContent agentCode={agentCode} />
@@ -513,7 +605,7 @@ const styles = StyleSheet.create({
     fontSize: scale(wp(5)),
     fontWeight: 'bold',
     color: '#fff',
-   marginRight: -wp(14),
+    marginRight: -wp(14),
   },
 
   sectionHeader: {
@@ -599,5 +691,43 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     borderRadius: scale(14),
     paddingVertical: hp(0.6),
+  },
+
+  // ✅ LOW PRIORITY NOTIFICATION BANNER
+  lowPriorityBanner: {
+    backgroundColor: '#dbeafe',
+    borderBottomWidth: 2,
+    borderBottomColor: '#2563eb',
+    paddingHorizontal: wp(4),
+    paddingVertical: hp(1.5),
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  bannerContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  bannerIcon: {
+    marginRight: wp(3),
+  },
+  bannerTextContainer: {
+    flex: 1,
+  },
+  bannerTitle: {
+    fontSize: scaleFont(14),
+    fontWeight: '700',
+    color: '#1e40af',
+    marginBottom: 2,
+  },
+  bannerMessage: {
+    fontSize: scaleFont(12),
+    color: '#2563eb',
+    fontWeight: '500',
+  },
+  bannerCloseButton: {
+    padding: wp(2),
+    marginLeft: wp(2),
   },
 });

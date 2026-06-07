@@ -109,7 +109,7 @@ const TemplateScreen = () => {
     } catch (e) {
       Alert.alert('Error', 'Failed to fetch templates.');
     } finally {
-      setLoading(false); 
+      setLoading(false);
     }
   };
 
@@ -133,14 +133,14 @@ const TemplateScreen = () => {
 
             fetchTemplates();
           } catch {
-            Alert.alert('Error', 'Failed to delete template.');            
+            Alert.alert('Error', 'Failed to delete template.');
           }
         },
-      }, 
+      },
     ]);
   };
 
-  const toggleSelect = template => {          
+  const toggleSelect = template => {
     setSelectedTemplates(prev =>
       prev.some(t => t._id === template._id)
         ? prev.filter(t => t._id !== template._id)
@@ -150,7 +150,7 @@ const TemplateScreen = () => {
 
   const onPressTemplate = template => {
     navigation.navigate('CategoryTemplatesScreen', {
-      templates: [template], 
+      templates: [template],
       templateName: template.templateName,
       templateType: template.templateType,
     });
@@ -212,7 +212,12 @@ const TemplateScreen = () => {
           </View>
 
           <TouchableOpacity
-            onPress={() => navigation.navigate('AddToCartScreen')}
+            onPress={() =>
+              navigation.navigate('AddToCartScreen', {
+                agentCode,
+                deptCode,
+              })
+            }
           >
             <Ionicons name="cart" size={scaleFont(24)} color="#fff" />
             {cartCount > 0 && (
@@ -220,13 +225,13 @@ const TemplateScreen = () => {
                 <Text style={styles.cartBadgeText}>
                   {cartCount > 99 ? '99+' : cartCount}
                 </Text>
-              </View>      
+              </View>
             )}
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: scale(200) }}>  
+      <ScrollView contentContainerStyle={{ paddingBottom: scale(200) }}>
         {loading ? (
           <ActivityIndicator
             size="large"
@@ -278,7 +283,7 @@ const TemplateScreen = () => {
           {
             paddingBottom: Math.max(insets.bottom, 4),
           },
-        ]} 
+        ]}
       >
         {[
           { label: 'Home', icon: 'home', screen: 'home' },

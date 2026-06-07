@@ -42,6 +42,7 @@ const AddToCartScreen = () => {
   const [deptCode, setDeptCode] = useState(null);
   const insets = useSafeAreaInsets();
   const [agentType, setAgentType] = useState(0);
+  const [codesLoaded, setCodesLoaded] = useState(false); // Track if codes are loaded
 
   const getRate = item => {
     const agentRate = Number(item?.AgentRate ?? 0);
@@ -69,14 +70,50 @@ const AddToCartScreen = () => {
         let finalAgent = paramAgent;
         let finalDept = paramDept;
 
+        // Log what we received from params
+        console.log(
+          '📲 AddToCartScreen - paramAgent:',
+          paramAgent,
+          'paramDept:',
+          paramDept,
+        );
+
         if (!finalAgent) {
           finalAgent =
             (await AsyncStorage.getItem('saved_agent_code')) ||
             (await AsyncStorage.getItem('agentCode'));
+          console.log('📲 Loaded agent from storage:', finalAgent);
         }
 
         if (!finalDept) {
           finalDept = await AsyncStorage.getItem('deptCode');
+          console.log('📲 Loaded dept from storage:', finalDept);
+
+          // Filter out empty strings
+          if (
+            finalDept === '' ||
+            finalDept === null ||
+            finalDept === undefined
+          ) {
+            finalDept = null;
+          }
+
+          // If still no dept, log all stored items for debugging
+          if (!finalDept) {
+            console.warn('⚠️ deptCode not found in AsyncStorage');
+            const allKeys = await AsyncStorage.getAllKeys();
+            console.log('📲 Available AsyncStorage keys:', allKeys);
+
+            // Try alternative keys
+            const altDept =
+              (await AsyncStorage.getItem('DeptCode')) ||
+              (await AsyncStorage.getItem('department')) ||
+              (await AsyncStorage.getItem('dept'));
+            if (altDept && altDept !== '') {
+              console.log('📲 Found deptCode in alternative key:', altDept);
+              finalDept = altDept;
+            }
+          }
         }
 
         const storedAgentType = await AsyncStorage.getItem('AgentType');
@@ -85,15 +122,24 @@ const AddToCartScreen = () => {
           setAgentType(Number(storedAgentType));
         }
 
+        console.log('📲 Final codes before setting:', {
+          finalAgent,
+          finalDept,
+        });
+
         if (finalAgent) setAgentCode(String(finalAgent));
         if (finalDept) setDeptCode(String(finalDept));
+
+        // Always mark as loaded
+        setCodesLoaded(true);
       } catch (err) {
-        console.log('Session Load Error:', err);
+        console.error('❌ Session Load Error:', err);
+        setCodesLoaded(true);
       }
     };
 
     loadCodes();
-  }, []);
+  }, [paramAgent, paramDept]);
 
   const cartItemsRaw = useSelector(state => state.cart.items || []);
 
@@ -110,6 +156,15 @@ const AddToCartScreen = () => {
   );
 
   const handlePlaceOrder = async () => {
+    console.log('🛒 handlePlaceOrder called');
+    console.log(
+      '🛒 Current state - agentCode:',
+      agentCode,
+      'deptCode:',
+      deptCode,
+    );
+    console.log('🛒 Params - paramAgent:', paramAgent, 'paramDept:', paramDept);
+
     if (cartItems.length === 0) {
       Alert.alert('Empty Cart', 'Please add items before checkout.');
       return;
@@ -126,21 +181,67 @@ const AddToCartScreen = () => {
       return;
     }
 
-    let finalAgent = agentCode;
-    let finalDept = deptCode;
+    // Ensure agent and dept codes are properly loaded
+    let finalAgent = agentCode || paramAgent;
+    let finalDept = deptCode || paramDept;
 
-    if (!finalAgent || !finalDept) {
+    console.log(
+      '🛒 Before storage check - finalAgent:',
+      finalAgent,
+      'finalDept:',
+      finalDept,
+    );
+
+    // If still missing, try to fetch from storage one more time
+    if (!finalAgent) {
       finalAgent =
         (await AsyncStorage.getItem('saved_agent_code')) ||
         (await AsyncStorage.getItem('agentCode'));
-
-      finalDept = await AsyncStorage.getItem('deptCode');
+      console.log('🛒 Agent from storage:', finalAgent);
     }
 
-    if (!finalAgent || !finalDept) {
+    if (!finalDept) {
+      finalDept = await AsyncStorage.getItem('deptCode');
+
+      // Filter out empty strings
+      if (finalDept === '' || finalDept === null || finalDept === undefined) {
+        finalDept = null;
+      }
+
+      // Try alternative keys
+      if (!finalDept) {
+        finalDept =
+          (await AsyncStorage.getItem('DeptCode')) ||
+          (await AsyncStorage.getItem('department')) ||
+          (await AsyncStorage.getItem('dept'));
+        // Filter out empty strings from alternatives too
+        if (finalDept === '') finalDept = null;
+      }
+
+      console.log('🛒 Dept from storage:', finalDept);
+    }
+
+    // If deptCode still missing, try to extract from cart items
+    if (!finalDept && validItems.length > 0) {
+      const firstItemDept = validItems[0].deptCode || validItems[0].DeptCode;
+      if (firstItemDept) {
+        finalDept = String(firstItemDept);
+        console.log('🛒 Dept extracted from cart item:', finalDept);
+      }
+    }
+
+    // If deptCode still missing, use default (Dairy = 3)
+    if (!finalDept) {
+      finalDept = '3'; // Default to Dairy department
+      console.warn('⚠️ Using default deptCode:', finalDept);
+    }
+
+    // Final validation - only agent code is mandatory
+    if (!finalAgent) {
+      console.error('❌ Missing agent code');
       Alert.alert(
-        'Session expired',
-        'Agent or department code not found. Please login again.',
+        'Session Expired',
+        'Agent code not found. Please login again.',
         [
           {
             text: 'OK',
@@ -152,36 +253,41 @@ const AddToCartScreen = () => {
       return;
     }
 
-    const selectedItems = cartItems
-      .filter(i => Number(i.Qty) > 0)
-      .map(i => {
-        const storedDept = Number(i.deptCode ?? i.DeptCode ?? 0) || 0;
+    console.log(
+      '✅ All codes validated - finalAgent:',
+      finalAgent,
+      'finalDept:',
+      finalDept,
+    );
 
-        const itemDeptCode =
-          (storedDept && [3, 6, 8, 16].includes(storedDept) && storedDept) ||
-          getDeptCodeFromItem(i, null, i.ItemNameEnglish) ||
-          finalDept ||
-          3;
+    const selectedItems = validItems.map(i => {
+      const storedDept = Number(i.deptCode ?? i.DeptCode ?? 0) || 0;
 
-        console.log('📤 AddToCartScreen item mapping:', {
-          itemName: i.ItemNameEnglish,
-          storedDept,
-          cartItemDeptCode: i.deptCode,
-          finalComputedDept: itemDeptCode,
-        });
+      const itemDeptCode =
+        (storedDept && [3, 6, 8, 16].includes(storedDept) && storedDept) ||
+        getDeptCodeFromItem(i, null, i.ItemNameEnglish) ||
+        finalDept ||
+        3;
 
-        return {
-          ItemCode: i.ItemCode,
-          ItemNameEnglish: i.ItemNameEnglish,
-          ItemNameMarathi: i.ItemNameMarathi,
-          quantity: i.Qty,
-          price: getRate(i),
-          total: i.Qty * getRate(i),
-          deptCode: itemDeptCode,
-          fromTemplate: i.fromTemplate === true,
-          templateId: i.templateId ?? null,
-        };
+      console.log('📤 AddToCartScreen item mapping:', {
+        itemName: i.ItemNameEnglish,
+        storedDept,
+        cartItemDeptCode: i.deptCode,
+        finalComputedDept: itemDeptCode,
       });
+
+      return {
+        ItemCode: i.ItemCode,
+        ItemNameEnglish: i.ItemNameEnglish,
+        ItemNameMarathi: i.ItemNameMarathi,
+        quantity: i.Qty,
+        price: getRate(i),
+        total: i.Qty * getRate(i),
+        deptCode: itemDeptCode,
+        fromTemplate: i.fromTemplate === true,
+        templateId: i.templateId ?? null,
+      };
+    });
 
     console.log('📤 selectedItems ready for checkout:', selectedItems);
 
@@ -277,9 +383,18 @@ const AddToCartScreen = () => {
             <Text style={styles.totalValue}>₹{grandTotal.toFixed(2)}</Text>
           </View>
 
-          <TouchableOpacity style={styles.placeBtn} onPress={handlePlaceOrder}>
+          <TouchableOpacity
+            style={[
+              styles.placeBtn,
+              !codesLoaded && styles.placeButtonDisabled,
+            ]}
+            onPress={handlePlaceOrder}
+            disabled={!codesLoaded}
+          >
             <Ionicons name="checkmark-circle" size={hp(3)} color="#fff" />
-            <Text style={styles.placeText}>Checkout</Text>
+            <Text style={styles.placeText}>
+              {codesLoaded ? 'Checkout' : 'Loading...'}
+            </Text>
           </TouchableOpacity>
         </View>
       )}
@@ -418,6 +533,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: wp(4),
     borderRadius: 10,
     alignItems: 'center',
+  },
+
+  placeButtonDisabled: {
+    backgroundColor: '#CCCCCC',
+    opacity: 0.6,
   },
 
   placeText: {

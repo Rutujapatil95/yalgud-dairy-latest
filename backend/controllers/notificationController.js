@@ -51,7 +51,7 @@ const sendNotification = async (req, res) => {
           title: savedNotification.title,
           message: savedNotification.message,
           image: savedNotification.image
-            ? `http://193.203.161.210/images/${savedNotification.image}`
+            ? `http://localhost/images/${savedNotification.image}`
             : null,
           isRead: savedNotification.isRead,
           createdAt: savedNotification.createdAt,
@@ -68,7 +68,7 @@ const sendNotification = async (req, res) => {
         title: savedNotification.title,
         message: savedNotification.message,
         image: savedNotification.image
-          ? `http://193.203.161.210/images/${savedNotification.image}`
+          ? `http://localhost/images/${savedNotification.image}`
           : null,
         isRead: savedNotification.isRead,
         createdAt: savedNotification.createdAt,
@@ -111,9 +111,7 @@ const getAgentNotifications = async (req, res) => {
         AgentCode: notif.AgentCode,
         title: notif.title,
         message: notif.message,
-        image: notif.image
-          ? `http://193.203.161.210/images/${notif.image}`
-          : null,
+        image: notif.image ? `http://localhost/images/${notif.image}` : null,
         isRead: notif.isRead,
         createdAt: notif.createdAt,
         updatedAt: notif.updatedAt,
@@ -173,7 +171,7 @@ const markSingleNotificationAsRead = async (req, res) => {
         title: notification.title,
         message: notification.message,
         image: notification.image
-          ? `http://193.203.161.210/images/${notification.image}`
+          ? `http://localhost/images/${notification.image}`
           : null,
         isRead: notification.isRead,
         createdAt: notification.createdAt,

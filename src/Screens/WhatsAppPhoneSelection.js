@@ -21,7 +21,7 @@ const WhatsAppPhoneSelection = () => {
 
   const route = useRoute();
 
-  const { agentCode, agentData } = route.params;
+  const { agentCode, agentData, jwtToken } = route.params;
 
   const [selectedPhone, setSelectedPhone] = useState('');
 
@@ -96,9 +96,10 @@ const WhatsAppPhoneSelection = () => {
 
         // ✅ IMPORTANT FIX
         navigation.replace('WhatsAppOtpVerification', {
-          agentCode: agentCode,
-          agentData: agentData,
-          selectedPhone: selectedPhone,
+          agentCode,
+          agentData,
+          selectedPhone,
+          jwtToken,
         });
       }
     } catch (error) {

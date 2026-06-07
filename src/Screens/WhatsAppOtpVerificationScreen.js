@@ -15,6 +15,7 @@ import {
 
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Toast from 'react-native-toast-message';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import api from '../services/api';
 import { API_CONFIG } from '../config/apiConfig';
@@ -23,11 +24,7 @@ const { width } = Dimensions.get('window');
 const scale = size => (width / 375) * size;
 
 const WhatsAppOtpVerification = ({ navigation, route }) => {
-  const {
-    agentCode,
-    agentData,
-    selectedPhone,
-  } = route.params || {};
+  const { agentCode, agentData, selectedPhone, jwtToken } = route.params || {};
 
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -71,6 +68,13 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
       console.log('✅ VERIFY RESPONSE:', response.data);
 
       if (response.data.success) {
+        console.log('JWT FROM PARAMS =', jwtToken);
+        if (jwtToken) {
+          await AsyncStorage.setItem('jwt_token', String(jwtToken));
+        }
+
+        await AsyncStorage.setItem('otp_verified', 'true');
+
         Toast.show({
           type: 'success',
           text1: 'OTP Verification Successful',
@@ -86,6 +90,7 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
                 agentCode,
                 agentData,
                 selectedPhone,
+                jwtToken,
               },
             },
           ],
@@ -101,9 +106,7 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
 
       Toast.show({
         type: 'error',
-        text1:
-          error?.response?.data?.message ||
-          'OTP Verification Failed',
+        text1: error?.response?.data?.message || 'OTP Verification Failed',
       });
     } finally {
       setLoading(false);
@@ -151,7 +154,6 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
     >
       <SafeAreaView style={styles.container}>
         <ScrollView showsVerticalScrollIndicator={false}>
-
           {/* HEADER */}
           <View style={styles.topHeader}>
             <TouchableOpacity
@@ -163,60 +165,36 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
                 })
               }
             >
-              <Ionicons
-                name="arrow-back"
-                size={22}
-                color="#fff"
-              />
+              <Ionicons name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
 
-            <Text style={styles.backText}>
-              Back to Login
-            </Text>
+            <Text style={styles.backText}>Back to Login</Text>
           </View>
 
           {/* CARD */}
           <View style={styles.card}>
             <View style={styles.header}>
-              <Ionicons
-                name="logo-whatsapp"
-                size={50}
-                color="#25D366"
-              />
+              <Ionicons name="logo-whatsapp" size={50} color="#25D366" />
 
-              <Text style={styles.title}>
-                OTP Verification
-              </Text>
+              <Text style={styles.title}>OTP Verification</Text>
 
-              <Text style={styles.subtitle}>
-                WhatsApp वर आलेला OTP टाका
-              </Text>
+              <Text style={styles.subtitle}>WhatsApp वर आलेला OTP टाका</Text>
             </View>
 
             {/* SELECTED NUMBER */}
             <View style={styles.phoneDisplayBox}>
-              <Ionicons
-                name="call"
-                size={22}
-                color="#25D366"
-              />
+              <Ionicons name="call" size={22} color="#25D366" />
 
-              <Text style={styles.selectedPhone}>
-                {selectedPhone}
-              </Text>
+              <Text style={styles.selectedPhone}>{selectedPhone}</Text>
             </View>
 
             {/* OTP INPUT */}
-            <Text style={styles.otpLabel}>
-              6-अंकी OTP टाका
-            </Text>
+            <Text style={styles.otpLabel}>6-अंकी OTP टाका</Text>
 
             <TextInput
               placeholder="000000"
               value={otp}
-              onChangeText={text =>
-                setOtp(text.replace(/[^0-9]/g, ''))
-              }
+              onChangeText={text => setOtp(text.replace(/[^0-9]/g, ''))}
               keyboardType="number-pad"
               maxLength={6}
               style={styles.otpInput}
@@ -227,8 +205,7 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
             <TouchableOpacity
               style={[
                 styles.verifyButton,
-                (otp.length !== 6 || loading) &&
-                  styles.verifyButtonDisabled,
+                (otp.length !== 6 || loading) && styles.verifyButtonDisabled,
               ]}
               onPress={verifyOtp}
               disabled={otp.length !== 6 || loading}
@@ -237,27 +214,16 @@ const WhatsAppOtpVerification = ({ navigation, route }) => {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={20}
-                    color="#fff"
-                  />
+                  <Ionicons name="checkmark-circle" size={20} color="#fff" />
 
-                  <Text style={styles.verifyButtonText}>
-                    Verify OTP
-                  </Text>
+                  <Text style={styles.verifyButtonText}>Verify OTP</Text>
                 </>
               )}
             </TouchableOpacity>
 
             {/* RESEND */}
-            <TouchableOpacity
-              style={styles.resendButton}
-              onPress={resendOtp}
-            >
-              <Text style={styles.resendText}>
-                OTP पुन्हा पाठवा
-              </Text>
+            <TouchableOpacity style={styles.resendButton} onPress={resendOtp}>
+              <Text style={styles.resendText}>OTP पुन्हा पाठवा</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

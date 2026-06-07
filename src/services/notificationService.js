@@ -4,8 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { BASE_URL } from '@env';
 
-
-
 /**
  * Notification Service
  * Handles all notification-related API calls to the backend
@@ -97,14 +95,17 @@ export const getAgentNotifications = async agentCode => {
  * @param {string} notificationId - The notification ID
  * @returns {Promise<Object>} - Updated notification object
  */
-export const markSingleNotificationAsRead = async (notificationId, agentCode) => {
+export const markSingleNotificationAsRead = async (
+  notificationId,
+  agentCode,
+) => {
   try {
     const config = await getAuthHeaders();
 
     const response = await axios.patch(
       `${API_URL}/${notificationId}/read`,
       {
-        AgentCode: agentCode,   // ✅ FIXED
+        AgentCode: agentCode, // ✅ FIXED
       },
       config,
     );
@@ -132,7 +133,7 @@ export const markNotificationsAsRead = async (notificationIds, agentCode) => {
       `${API_URL}/mark-read`,
       {
         ids: notificationIds,
-        AgentCode: agentCode,   
+        AgentCode: agentCode,
       },
       config,
     );
@@ -157,7 +158,7 @@ export const getImageUrl = imagePath => {
   // If it's already a full URL, return as-is
   if (imagePath.startsWith('http')) return imagePath;
   // Otherwise, prepend the image server URL
-  return `http://193.203.161.210/images/${imagePath}`;
+  return `http://localhost/images/${imagePath}`;
 };
 
 /**
@@ -199,9 +200,7 @@ export const sortNotificationsByDate = notifications => {
  * @returns {Array} - Filtered unread notifications
  */
 export const getUnreadNotifications = notifications => {
-  return notifications.filter(
-    n => !(n.isReadByThisAgent ?? n.isRead ?? false),
-  );
+  return notifications.filter(n => !(n.isReadByThisAgent ?? n.isRead ?? false));
 };
 
 /**
@@ -210,7 +209,5 @@ export const getUnreadNotifications = notifications => {
  * @returns {Array} - Filtered read notifications
  */
 export const getReadNotifications = notifications => {
-  return notifications.filter(
-    n => n.isReadByThisAgent ?? n.isRead ?? false,
-  );
+  return notifications.filter(n => n.isReadByThisAgent ?? n.isRead ?? false);
 };

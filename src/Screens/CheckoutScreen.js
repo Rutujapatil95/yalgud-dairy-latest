@@ -676,10 +676,20 @@ const CheckoutScreen = () => {
       setLoading(false);
       setOrderProcessing(false);
       setCurrentOrderId(null);
-      Alert.alert(
-        'Order Closed',
-        err?.response?.data?.message || 'Order failed.',
-      );
+
+      // Check if this is a route closure error
+      const errorResponse = err?.response?.data;
+      if (errorResponse?.warning && errorResponse?.routeDetails) {
+        const { routeName, appStartTime, appEndTime, currentTime } =
+          errorResponse.routeDetails;
+        const detailedMessage = `${routeName}\n\nRoute Hours: ${appStartTime} - ${appEndTime}\nCurrent Time: ${currentTime}\n\nThis route is currently closed. Please try again during operating hours.`;
+        Alert.alert('Route Closed', detailedMessage);
+      } else {
+        Alert.alert(
+          'Order Failed',
+          errorResponse?.message || 'Failed to place order. Please try again.',
+        );
+      }
     }
   };
 
@@ -787,7 +797,16 @@ const CheckoutScreen = () => {
       setOrderProcessing(false);
       console.log('MERGE ERROR:', err);
 
-      Alert.alert('Error', err?.response?.data?.message || 'Merge failed.');
+      // Check if this is a route closure error
+      const errorResponse = err?.response?.data;
+      if (errorResponse?.warning && errorResponse?.routeDetails) {
+        const { routeName, appStartTime, appEndTime, currentTime } =
+          errorResponse.routeDetails;
+        const detailedMessage = `${routeName}\n\nRoute Hours: ${appStartTime} - ${appEndTime}\nCurrent Time: ${currentTime}\n\nThis route is currently closed. Please try again during operating hours.`;
+        Alert.alert('Route Closed', detailedMessage);
+      } else {
+        Alert.alert('Error', errorResponse?.message || 'Merge failed.');
+      }
     }
   };
 

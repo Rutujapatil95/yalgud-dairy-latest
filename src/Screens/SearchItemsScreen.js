@@ -74,18 +74,14 @@ export default function SearchItemsScreen({ navigation }) {
     useCallback(() => {
       console.log('Screen refreshed');
 
+      // ✅ CRITICAL: Clear old cached items to prevent deleted items from showing
+      setItems([]);
+      setSearchText('');
+
       dispatch(clearArchive());
 
-      setItems(prev =>
-        prev.map(item => {
-          const cartItem = cartItems.find(ci => ci.ItemCode === item.ItemCode);
-          return {
-            ...item,
-            Qty: cartItem ? String(cartItem.Qty) : item.Qty,
-          };
-        }),
-      );
-    }, [dispatch, cartItems]),
+      // Note: Only update items from cart, don't restore old search results
+    }, [dispatch]),
   );
 
   const onSearchPress = async () => {
