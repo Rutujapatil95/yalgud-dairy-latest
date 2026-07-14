@@ -42,14 +42,13 @@ const AddToCartScreen = () => {
   const [deptCode, setDeptCode] = useState(null);
   const insets = useSafeAreaInsets();
   const [agentType, setAgentType] = useState(0);
-  const [codesLoaded, setCodesLoaded] = useState(false); // Track if codes are loaded
+  const [codesLoaded, setCodesLoaded] = useState(false);
 
   const getRate = item => {
     const agentRate = Number(item?.AgentRate ?? 0);
     const agentRate1 = Number(item?.AgentRate1 ?? 0);
     const defaultRate = Number(item?.Rate ?? 0);
 
-    // AgentType = 1
     if (Number(agentType) === 1) {
       if (agentRate1 > 0) {
         return agentRate1;
@@ -57,7 +56,6 @@ const AddToCartScreen = () => {
       return agentRate > 0 ? agentRate : defaultRate;
     }
 
-    // AgentType = 0
     if (Number(agentType) === 0) {
       return agentRate > 0 ? agentRate : defaultRate;
     }
@@ -70,7 +68,6 @@ const AddToCartScreen = () => {
         let finalAgent = paramAgent;
         let finalDept = paramDept;
 
-        // Log what we received from params
         console.log(
           '📲 AddToCartScreen - paramAgent:',
           paramAgent,
@@ -98,13 +95,11 @@ const AddToCartScreen = () => {
             finalDept = null;
           }
 
-          // If still no dept, log all stored items for debugging
           if (!finalDept) {
             console.warn('⚠️ deptCode not found in AsyncStorage');
             const allKeys = await AsyncStorage.getAllKeys();
             console.log('📲 Available AsyncStorage keys:', allKeys);
 
-            // Try alternative keys
             const altDept =
               (await AsyncStorage.getItem('DeptCode')) ||
               (await AsyncStorage.getItem('department')) ||
@@ -130,7 +125,6 @@ const AddToCartScreen = () => {
         if (finalAgent) setAgentCode(String(finalAgent));
         if (finalDept) setDeptCode(String(finalDept));
 
-        // Always mark as loaded
         setCodesLoaded(true);
       } catch (err) {
         console.error('❌ Session Load Error:', err);
@@ -143,8 +137,6 @@ const AddToCartScreen = () => {
 
   const cartItemsRaw = useSelector(state => state.cart.items || []);
 
-  // Keep items in the list even if qty is cleared ('' or 0).
-  // We'll still only count positive qty towards totals.
   const cartItems = cartItemsRaw.filter(i => {
     const rate = Number(getRate(i) ?? 0);
     return rate > 0;
@@ -170,7 +162,6 @@ const AddToCartScreen = () => {
       return;
     }
 
-    // Filter items with quantity > 0
     const validItems = cartItems.filter(i => Number(i.Qty) > 0);
 
     if (validItems.length === 0) {
@@ -181,7 +172,6 @@ const AddToCartScreen = () => {
       return;
     }
 
-    // Ensure agent and dept codes are properly loaded
     let finalAgent = agentCode || paramAgent;
     let finalDept = deptCode || paramDept;
 
@@ -192,7 +182,6 @@ const AddToCartScreen = () => {
       finalDept,
     );
 
-    // If still missing, try to fetch from storage one more time
     if (!finalAgent) {
       finalAgent =
         (await AsyncStorage.getItem('saved_agent_code')) ||
@@ -203,25 +192,22 @@ const AddToCartScreen = () => {
     if (!finalDept) {
       finalDept = await AsyncStorage.getItem('deptCode');
 
-      // Filter out empty strings
       if (finalDept === '' || finalDept === null || finalDept === undefined) {
         finalDept = null;
       }
 
-      // Try alternative keys
       if (!finalDept) {
         finalDept =
           (await AsyncStorage.getItem('DeptCode')) ||
           (await AsyncStorage.getItem('department')) ||
           (await AsyncStorage.getItem('dept'));
-        // Filter out empty strings from alternatives too
+
         if (finalDept === '') finalDept = null;
       }
 
       console.log('🛒 Dept from storage:', finalDept);
     }
 
-    // If deptCode still missing, try to extract from cart items
     if (!finalDept && validItems.length > 0) {
       const firstItemDept = validItems[0].deptCode || validItems[0].DeptCode;
       if (firstItemDept) {
@@ -230,13 +216,11 @@ const AddToCartScreen = () => {
       }
     }
 
-    // If deptCode still missing, use default (Dairy = 3)
     if (!finalDept) {
-      finalDept = '3'; // Default to Dairy department
+      finalDept = '3';
       console.warn('⚠️ Using default deptCode:', finalDept);
     }
 
-    // Final validation - only agent code is mandatory
     if (!finalAgent) {
       console.error('❌ Missing agent code');
       Alert.alert(

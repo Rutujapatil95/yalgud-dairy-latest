@@ -61,7 +61,7 @@ const CheckoutScreen = () => {
   const [loading, setLoading] = useState(false);
   const [orderProcessing, setOrderProcessing] = useState(false);
   const [currentOrderId, setCurrentOrderId] = useState(null);
-  const [qtyChangeModal, setQtyChangeModal] = useState(null); // new
+  const [qtyChangeModal, setQtyChangeModal] = useState(null); 
 
   const [jwtToken, setJwtToken] = useState(null);
 
@@ -79,13 +79,39 @@ const CheckoutScreen = () => {
   useEffect(() => {
     const loadData = async () => {
       const token = await AsyncStorage.getItem('jwt_token');
-      const savedAgent = await AsyncStorage.getItem('saved_agent_code');
+      const savedAgentCode = await AsyncStorage.getItem('saved_agent_code');
+      const savedDeviceId = await AsyncStorage.getItem('saved_device_id');
+
+      const response = await axios.post(
+        `${BASE_URL}/api/agent/login`,
+        {
+          agentCode: savedAgentCode,
+          deviceId: savedDeviceId,
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+
       const legacyAgent = await AsyncStorage.getItem('agentCode');
+      const storedAgent = savedAgentCode ?? legacyAgent;
+
       const storedDept = await AsyncStorage.getItem('deptCode');
-      const storedRoute = await AsyncStorage.getItem('SalesRouteCode');
+      const agentDataStr = await AsyncStorage.getItem('agentData');
+
+      console.log('LOGIN API RESPONSE:', response.data);
+
+      const routeCode = response?.data?.data?.SalesRouteCode;
+
+      console.log('ROUTE CODE FROM API:', routeCode);
+
+      setSalesRouteCode(Number(routeCode));
+
       const storedBank = await AsyncStorage.getItem('BankCode');
 
-      if (legacyAgent && !savedAgent) {
+      if (legacyAgent && !savedAgentCode) {
         try {
           await AsyncStorage.setItem('saved_agent_code', legacyAgent);
         } catch (e) {
@@ -93,18 +119,15 @@ const CheckoutScreen = () => {
         }
       }
 
-      const storedAgent = savedAgent ?? legacyAgent;
-
       console.log('ASYNC LOADED:', {
         storedAgent,
-        savedAgent,
+        savedAgentCode,
         legacyAgent,
         storedDept,
-        storedRoute,
+        routeCode,
         storedBank,
         token,
       });
-
       const parsedNavAgent = Number(navAgent);
 
       const finalAgent = Number.isFinite(parsedNavAgent)
@@ -124,8 +147,6 @@ const CheckoutScreen = () => {
         : null;
 
       setDeptCode(finalDept);
-
-      setSalesRouteCode(storedRoute ? Number(storedRoute) : null);
 
       setJwtToken(token || null);
       setBankCode(storedBank);
@@ -537,7 +558,15 @@ const CheckoutScreen = () => {
       }
 
       const storedDept = await AsyncStorage.getItem('deptCode');
-      const storedRoute = await AsyncStorage.getItem('SalesRouteCode');
+      const agentDataStr = await AsyncStorage.getItem('agentData');
+
+      let storedRoute = null;
+
+      if (agentDataStr) {
+        const agentData = JSON.parse(agentDataStr);
+
+        storedRoute = agentData.SalesRouteCode;
+      }
       const token = await AsyncStorage.getItem('jwt_token');
 
       console.log('AsyncStorage Values:', {

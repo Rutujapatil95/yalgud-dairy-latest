@@ -44,7 +44,7 @@ const TemplateScreen = () => {
   const [deptCode, setDeptCode] = useState(null);
 
   const [selectedTemplates, setSelectedTemplates] = useState([]);
-
+     
   const cartItems = useSelector(state => state.cart?.items || []);
   const cartCount = cartItems.length;
 

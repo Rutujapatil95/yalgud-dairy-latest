@@ -319,6 +319,37 @@ const EnterScreen = () => {
 
   const [agentCode, setAgentCode] = useState('');
   const [deviceId, setDeviceId] = useState('');
+  const refreshAgentData = async () => {
+  try {
+    const agentCode = await AsyncStorage.getItem('saved_agent_code');
+    const token = await AsyncStorage.getItem('jwt_token');
+
+    const response = await axios.get(
+      `${BASE_URL}/api/agent/${agentCode}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+
+    const agent = response.data.data;
+
+    await AsyncStorage.setItem(
+      'SalesRouteCode',
+      String(agent.SalesRouteCode),
+    );
+
+    await AsyncStorage.setItem(
+      'deptCode',
+      String(agent.DeptCode),
+    );
+
+    console.log('✅ Route Updated:', agent.SalesRouteCode);
+  } catch (error) {
+    console.log('Refresh Error:', error);
+  }
+};
   
   /* ================= SESSION EXPIRED ================= */
   const handleSessionExpired = async () => {
@@ -349,6 +380,8 @@ const EnterScreen = () => {
 
       setAgentCode(savedAgent);
       setDeviceId(savedDevice);
+
+       await refreshAgentData();
     };
 
     loadValues();
